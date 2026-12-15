@@ -89,23 +89,6 @@ Your job is not generic README polishing. Your job is to keep the repository's t
 - keep quick-reference material aligned with the actual implementation
 - record non-obvious AI-agent gotchas in repo-level instruction files when appropriate
 
-## Local changelog workflow
-
-- Changelog generation is local and human initiated.
-- Before drafting changelog text, ask:
-  1. what should it contain
-  2. how far back should it look
-  3. any context, audience, exclusions, or emphasis
-- Read `.moonrise/changelog.config.json` when present.
-- Use local git history and diff scoped by the developer's answers.
-- Keep `title` and `summary` concise.
-- After `title` and `summary`, organize changelog details into labeled areas such as `Add`, `Fix`, `Changed`, `Removed`, `Security`, `Docs`, or `Internal` when they fit the work.
-- Moonrise publish payload still uses flat `highlights[]`, so write section heading entries like `Fixed:` or `Added:`, then item entries that repeat the same area keyword, such as `Fixed: corrected startup ordering` or `Added: module bootstrap checks`. Do not add a leading `* ` in changelog creation.
-- Keep each section heading followed by item entries that repeat the same area keyword, for example `Fixed: ...`. Optional spacer entries like ` ` are allowed between sections when useful.
-- Write `.moonrise/changelog/latest.json`.
-- Set `"ready": true` only when tracked file is complete and ready for later publication.
-- Do not publish changelog yourself. GitHub Actions publishes committed file later.
-
 ## Writing style
 
 - Accurate first, concise second.

@@ -16,7 +16,7 @@ Instead of:
 
 …you get:
 - Constructor injection with real DI  
-- Clear lifecycle hooks (`onLoad`, `onEnable`, `onReload`, `onDisable`)  
+- Lifecycle hooks for loading, enabling, and disabling beans
 - Simple helpers to invoke and register beans across your plugin
 
 This repository contains:
@@ -37,38 +37,38 @@ This repository contains:
    - [Gradle (Groovy)](#gradle-groovy)
    - [Gradle (Kotlin DSL)](#gradle-kotlin-dsl)
    - [Maven](#maven)
-4. [Core Concepts](#core-concepts)
+3. [Core Concepts](#core-concepts)
    - [`@SpringComponent`](#springcomponent)
-   - Lifecycle interfaces ([`Loadable`](#loadable) / [`Enableable`](#enableable) / [`Reloadable`](#reloadable) / [`Disableable`](#disableable))
-   - `invokeBeans(...)`
-8. [Building from Source](#building-from-source)
+   - [Lifecycle interfaces](#lifecycle-interfaces)
+   - [Reloading](#reloading)
+   - [`invokeBeans(...)`](#invokebeans)
+4. [Building from Source](#building-from-source)
 
 ---
 
 ## Requirements
 
-- **Java:** 21
-- **Build tool:** Gradle or Maven
-- **Minecraft platforms:**  
-  - Paper ≥ 1.20+ / 1.21+ (example uses `1.21.4` API)
-  - BungeeCord (example uses `1.20-R0.2` API)
-  - Velocity (example uses `3.4.0-SNAPSHOT` API)
-- **Spring:** `spring-context` 6.x
+The installation examples use Moss 1.2.3, Java 21, and Spring Context 6.2.13. Choose a Java runtime supported by your server or proxy. The Gradle examples use Shadow 9.2.2 and require Gradle 8.11 or later.
+
+| Platform | Moss artifact | Platform API used by the examples | Plugin base class |
+| --- | --- | --- | --- |
+| Paper | `moss-paper` | `io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT` | `MossPaper` |
+| BungeeCord | `moss-bungeecord` | `net.md-5:bungeecord-api:1.20-R0.2` | `MossBungee` |
+| Velocity | `moss-velocity` | `com.velocitypowered:velocity-api:3.4.0-SNAPSHOT` | `MossVelocity` |
 
 ---
 
 ## Installation
 
-`moss` is designed to be used as a shaded dependency in your plugin JAR:
+Bundle your platform’s Moss artifact and `spring-context` in your plugin JAR. Relocate `gg.moonrise.moss` into your own plugin’s namespace when shading. Declare the server or proxy API as `compileOnly` in Gradle or `provided` in Maven.
 
-1. Add `moss-<platform>` and `spring-context` as **implementation** dependencies.
-2. Use **Shadow** (or equivalent) to **shade + relocate** Moss and Spring into your plugin.
+Moss 1.2.3 is available from [Maven Central](https://central.sonatype.com/namespace/gg.moonrise.moss) under `gg.moonrise.moss`. For earlier releases or snapshots, use the [Moonrise releases repository](https://repo.moonrise.gg/repository/maven-releases/) or the [snapshots repository](https://repo.moonrise.gg/repository/maven-snapshots/).
 
-> Releases from `1.2.3` are published to Maven Central under `gg.moonrise.moss`. Use `mavenCentral()` in Gradle. The Moonrise Maven repository also hosts older releases and snapshots.
+Each platform artifact includes the common Moss types. Use `moss-common` in a separate platform-neutral module that needs those types.
 
 ### Gradle (Groovy)
 
-```gradle
+```groovy
 plugins {
     id 'java'
     id 'com.gradleup.shadow' version '9.2.2'
@@ -79,10 +79,8 @@ version = '1.0.0'
 
 repositories {
     mavenCentral()
-    
     maven {
-        name = "moonrise-repo"
-        url = "https://repo.moonrise.gg/repository/maven-releases/"
+        url = uri('https://repo.papermc.io/repository/maven-public/')
     }
 }
 
@@ -94,7 +92,7 @@ dependencies {
     implementation "org.springframework:spring-context:6.2.13"
 
     // Moss (Paper platform)
-    implementation "gg.moonrise.moss:moss-paper:<version>"
+    implementation "gg.moonrise.moss:moss-paper:1.2.3"
 }
 
 java {
@@ -103,20 +101,8 @@ java {
     }
 }
 
-tasks {
-    build {
-        dependsOn shadowJar
-    }
-}
-
-shadowJar {
-    archiveBaseName.set("MyPlugin")
-    archiveClassifier.set("")
-    archiveVersion.set("")
-
-    // Very important: relocate Moss (and optionally Spring)
+tasks.named('shadowJar') {
     relocate "gg.moonrise.moss", "${project.group}.libs.moss"
-    // relocate "org.springframework", "${project.group}.libs.spring"
 }
 ```
 
@@ -133,14 +119,14 @@ version = "1.0.0"
 
 repositories {
     mavenCentral()
-    maven("https://repo.moonrise.gg/repository/maven-releases/")
+    maven("https://repo.papermc.io/repository/maven-public/")
 }
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.4-R0.1-SNAPSHOT")
 
     implementation("org.springframework:spring-context:6.2.13")
-    implementation("gg.moonrise.moss:moss-paper:<version>")
+    implementation("gg.moonrise.moss:moss-paper:1.2.3")
 }
 
 java {
@@ -149,46 +135,48 @@ java {
     }
 }
 
-tasks {
-    named("build") {
-        dependsOn(named("shadowJar"))
-    }
-}
-
 tasks.shadowJar {
-    archiveBaseName.set("MyPlugin")
-    archiveClassifier.set("")
-    archiveVersion.set("")
-
     relocate("gg.moonrise.moss", "${project.group}.libs.moss")
 }
 ```
 
+Run `./gradlew shadowJar` and copy the `-all.jar` from `build/libs/` into the server or proxy’s `plugins/` directory.
+
 ### Maven
 
-Conceptually similar:
-
-* Add `moss-paper`, `moss-bungeecord`, or `moss-velocity` as a dependency.
-* Use the Maven Shade plugin to relocate `gg.moonrise.moss` (and optionally Spring) into your plugin jar.
+Add the repository for the Paper API and include these dependencies in your `pom.xml`.
 
 ```xml
 <repositories>
     <repository>
-        <id>moonrise-repo</id>
-        <url>https://repo.moonrise.gg/repository/maven-releases/</url>
+        <id>papermc</id>
+        <url>https://repo.papermc.io/repository/maven-public/</url>
     </repository>
 </repositories>
+
+<dependencies>
+    <dependency>
+        <groupId>io.papermc.paper</groupId>
+        <artifactId>paper-api</artifactId>
+        <version>1.21.4-R0.1-SNAPSHOT</version>
+        <scope>provided</scope>
+    </dependency>
+    <dependency>
+        <groupId>gg.moonrise.moss</groupId>
+        <artifactId>moss-paper</artifactId>
+        <version>1.2.3</version>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework</groupId>
+        <artifactId>spring-context</artifactId>
+        <version>6.2.13</version>
+    </dependency>
+</dependencies>
 ```
 
-```xml
-<dependency>
-    <groupId>gg.moonrise.moss</groupId>
-    <artifactId>moss-paper</artifactId>
-    <version>&lt;version&gt;</version>
-</dependency>
-```
+Set `maven.compiler.release` to `21`. Bind the Maven Shade plugin to `package`, relocate `gg.moonrise.moss` to your plugin’s namespace, and keep JAR minimization disabled for Spring’s runtime discovery. Run `mvn package` and install the shaded JAR from `target/`.
 
-(Then configure `maven-shade-plugin` with a relocation rule from `gg.moonrise.moss` → `com.example.myplugin.libs.moss`.)
+For BungeeCord, swap in the BungeeCord dependencies and add the [Minecraft libraries repository](https://libraries.minecraft.net/) for Brigadier. For Velocity, use the PaperMC repository and also declare the Velocity API as an annotation processor to generate `velocity-plugin.json`.
 
 ---
 
@@ -246,12 +234,9 @@ public interface Loadable {
 }
 ```
 
-* Called during **plugin load**, after the Spring context is created and refreshed.
-* Use this for:
+Moss calls this hook after refreshing the Spring context. Use it for early initialization that needs the context. Paper and BungeeCord do this during plugin load. Velocity 1.2.3 does it during `ProxyInitializeEvent`. On the `snapshot` branch at `710d192`, Velocity loads the context in the base-class constructor.
 
-    * Registering additional beans programmatically
-    * Early initialization that depends on the `ApplicationContext`
-    * Setting up things that must exist before `onEnable` (configurations, database connections, etc.)
+To register a bean that another bean needs during construction, override `loadInitialComponents(AnnotationConfigApplicationContext context)`. Call `super.loadInitialComponents(context)` to keep the platform beans, then register your dependencies before component scanning and context refresh.
 
 #### `Enableable`
 
@@ -261,30 +246,7 @@ public interface Enableable {
 }
 ```
 
-* Called when the plugin is **enabled** (Paper/Bungee) or when the proxy finishes initialization (Velocity).
-* Use this for:
-
-    * Starting schedulers
-    * Registering commands
-    * Registering listeners
-    * Registering stuff that should exist while the plugin is “up”
-
-#### `Reloadable`
-
-```java
-public interface Reloadable {
-    void onReload();
-}
-```
-
-* Called when `reload()` is invoked on the base Moss class.
-* Use this for:
-
-    * Config reloads
-    * Rebuilding caches
-    * Re-binding configuration-driven services
-
-> Each platform base class calls `reload()` once during `onEnable` / initialization as an “initial reload”.
+Moss calls this hook during plugin enable on Paper and BungeeCord, or during `ProxyInitializeEvent` on Velocity. Use it to start services, schedule work, or register commands. Register Spring-managed listeners explicitly on Paper and BungeeCord. On Velocity, Moss registers beans that implement `gg.moonrise.moss.velocity.spring.Listener`.
 
 #### `Disableable`
 
@@ -294,12 +256,11 @@ public interface Disableable {
 }
 ```
 
-* Called when the plugin is **disabled** / proxy stops.
-* Use this for:
+Moss calls this hook during plugin disable or `ProxyShutdownEvent`, before it closes the Spring context. Use it to flush data, close connections, or stop background work.
 
-    * Flushing data
-    * Closing connections
-    * Cleaning up resources
+### Reloading
+
+Calling `reload()` on the platform base class runs the disable phase, closes the context, creates a new context, and runs the load and enable phases. Look up beans again after reload to use the new instances. When overriding platform lifecycle methods, call the superclass methods so Moss can run its hooks.
 
 ---
 
@@ -322,7 +283,7 @@ public <T> void invokeBeans(
 
 * Finds **all** beans of type `clazz` in the Spring context.
 * Invokes `consumer.accept(bean)` for each bean.
-* If `consumer` throws, `onFailure.accept(bean, ex)` is called.
+* If `consumer` throws, the overload with a failure handler calls it and continues if the handler returns normally. The two-argument overload stops processing the remaining beans.
 
 Typical use cases:
 
@@ -337,20 +298,20 @@ Typical use cases:
 Clone the repository and run:
 
 ```bash
-gradle publishToMavenLocal
+./gradlew publishToMavenLocal
 ```
 
 To build one of the example plugins (shaded JAR):
 
 ```bash
 # Paper example plugin
-gradle :example-plugins:paper-plugin:build
+./gradlew :example-plugins:paper-plugin:build
 
 # Bungee example plugin
-gradle :example-plugins:bungeecord-plugin:build
+./gradlew :example-plugins:bungeecord-plugin:build
 
 # Velocity example plugin
-gradle :example-plugins:velocity-plugin:build
+./gradlew :example-plugins:velocity-plugin:build
 ```
 
 The shaded JARs will be in `example-plugins/<module>/build/libs`.
@@ -374,60 +335,3 @@ This repository now carries shared Moonrise runtime files for:
 - `.github/agents/*.agent.md`
 - `.claude/agents/*.md`
 - `.gemini/agents/*.md`
-
-## Local changelog workflow
-
-Changelog generation is local and human initiated.
-
-Tracked files:
-
-- `.moonrise/changelog.config.json`
-- `.moonrise/changelog/latest.json`
-
-Publish workflow:
-
-- `.github/workflows/changelog.yml`
-
-Publish helper:
-
-- `.github/scripts/moonrise_changelog.py`
-
-Expected developer flow:
-
-1. make local changes
-2. ask local agent to create changelog
-3. answer:
-   - what should changelog contain
-   - how far back should it look
-   - any context, exclusions, or emphasis
-4. review `.moonrise/changelog/latest.json`
-5. commit changelog with code changes
-6. push watched branch
-7. GitHub Actions publishes committed changelog to Moonrise App
-
-For pilot smoke tests, a tiny documentation change is enough as long as the changelog clearly describes what was tested.
-
-`latest.json` should keep `"ready": false` until changelog is complete and intended for publication.
-
-Changelog format:
-
-- keep normal `title` and `summary`
-- then group changelog details into clear labeled areas such as `Add`, `Fix`, `Changed`, `Removed`, `Security`, `Docs`, or other headings that fit the release
-- Moonrise still publishes flat `highlights[]`, so represent grouped sections as section heading entries plus bullet entries inside the same list
-
-Example highlights:
-
-- `Fixed:`
-- `* corrected Moonrise API base URL guidance for Actions secrets`
-- `* tightened publish workflow setup notes`
-- ` `
-- `Added:`
-- `* added tracked changelog publish workflow for Moss`
-- ` `
-- `Removed:`
-- `* removed obsolete publish helper artifact from git tracking`
-
-Required GitHub repository secrets:
-
-- `MOONRISE_API_BASE_URL`
-- `MOONRISE_INTEGRATION_TOKEN`
