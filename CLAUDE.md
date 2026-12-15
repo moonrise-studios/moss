@@ -343,24 +343,6 @@ Use this when documenting the real operator workflows instead of leaving command
 - Gemini project subagents live in `.gemini/agents/*.md`
 - Codex CLI does not use a repo agent directory. It uses layered `AGENTS.md` and `AGENTS.override.md` files instead. Do not invent fake Codex subagent files.
 
-## Local changelog workflow
-
-- Changelog generation is local and human initiated. Do not delegate changelog drafting to GitHub Actions or any remote CI step.
-- When the developer asks for a changelog, ask these questions first:
-  1. what should the changelog contain
-  2. how far back should it look
-  3. any context, audience, exclusions, or emphasis
-- If `.moonrise/changelog.config.json` exists, treat it as required context for product slug, tracked output path, and changelog emphasis.
-- Inspect local git status, diff, and log using the developer-approved scope.
-- Keep `title` and `summary` concise.
-- After `title` and `summary`, organize changelog details into clear labeled areas such as `Add`, `Fix`, `Changed`, `Removed`, `Security`, `Docs`, `Internal`, or other explicit headings that fit the work.
-- Moonrise publish payload still uses flat `highlights[]`, so write section heading entries like `Fixed:` or `Added:`, then item entries that repeat the same area keyword, such as `Fixed: corrected startup ordering` or `Added: module bootstrap checks`. Do not add a leading `* ` in changelog creation.
-- Keep each section heading followed by item entries that repeat the same area keyword, for example `Fixed: ...`. Optional spacer entries like ` ` are allowed between sections when useful.
-- Write `.moonrise/changelog/latest.json`.
-- Set `"ready": true` only when the tracked changelog file is complete and intended for publication.
-- Do not commit, push, or publish changelog unless the developer explicitly asks.
-
-
 ## Runtime notes
 
 - Claude project subagents are markdown files with YAML frontmatter in `.claude/agents/`

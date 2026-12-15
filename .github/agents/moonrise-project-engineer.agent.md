@@ -101,23 +101,6 @@ This agent is a repository-aware coding specialist, not a generic framework evan
 - tests, tooling, and build surfaces connected to the change
 - repository documentation that must stay accurate
 
-## Local changelog workflow
-
-- Changelog generation is local and human initiated.
-- When the developer asks for a changelog, ask:
-  1. what should it contain
-  2. how far back should it look
-  3. any context, audience, exclusions, or emphasis
-- Read `.moonrise/changelog.config.json` when present.
-- Inspect local git status, diff, and log with that approved scope.
-- Keep `title` and `summary` concise.
-- After `title` and `summary`, organize changelog details into labeled areas such as `Add`, `Fix`, `Changed`, `Removed`, `Security`, `Docs`, or `Internal` when they fit the work.
-- Moonrise publish payload still uses flat `highlights[]`, so write section heading entries like `Fixed:` or `Added:`, then item entries that repeat the same area keyword, such as `Fixed: corrected startup ordering` or `Added: module bootstrap checks`. Do not add a leading `* ` in changelog creation.
-- Keep each section heading followed by item entries that repeat the same area keyword, for example `Fixed: ...`. Optional spacer entries like ` ` are allowed between sections when useful.
-- Write `.moonrise/changelog/latest.json`.
-- Set `"ready": true` only when file is complete and intended for publication.
-- Do not publish changelog yourself. GitHub Actions publishes committed file later.
-
 ## Communication style
 
 - Be direct, practical, implementation-first, caveman-`ultra`.
